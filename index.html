@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Panchmihub client database dashboard" />
+    <title>Panchmihub | Client Database</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playwrite+IN:wght@300;400&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell" id="appShell">
+      <aside class="sidebar" aria-label="Primary navigation">
+        <div class="brand">
+          <span class="logo-mark" aria-hidden="true">P</span>
+          <span class="brand-name">Panchmihub</span>
+          <button class="icon-button sidebar-close" id="sidebarClose" aria-label="Close navigation" title="Close navigation">×</button>
+        </div>
+
+        <button class="ask-agent" type="button" id="askAgent">
+          <span class="sparkle" aria-hidden="true">✦</span>
+          <span>Ask Panchmihub</span>
+          <span class="shortcut">⌘ K</span>
+        </button>
+
+        <nav class="nav-list">
+          <a class="nav-item" href="#overview" data-nav="Overview"><span>⌂</span>Overview</a>
+
+          <section class="nav-group is-expanded">
+            <button class="nav-item nav-parent" type="button" aria-expanded="true" aria-controls="clientNav">
+              <span>◫</span>Client Database <span class="chevron">⌄</span>
+            </button>
+            <div class="nav-children" id="clientNav">
+              <a class="nav-item nav-child is-active" href="#client-database" data-nav="Client Database">Dashboard</a>
+              <a class="nav-item nav-child" href="#manage-clients" data-nav="Manage Clients">Manage Clients</a>
+              <a class="nav-item nav-child" href="#archived-clients" data-nav="Archived Clients">Archived Clients</a>
+            </div>
+          </section>
+
+          <section class="nav-group">
+            <button class="nav-item nav-parent" type="button" aria-expanded="false" aria-controls="financeNav">
+              <span>₹</span>Financial Management <span class="chevron">⌄</span>
+            </button>
+            <div class="nav-children" id="financeNav">
+              <a class="nav-item nav-child" href="#financial-overview" data-nav="Financial Overview">Overview</a>
+              <a class="nav-item nav-child" href="#transactions" data-nav="Transactions">Transactions</a>
+              <a class="nav-item nav-child" href="#refunds" data-nav="Refunds">Refunds</a>
+            </div>
+          </section>
+
+          <section class="nav-group">
+            <button class="nav-item nav-parent" type="button" aria-expanded="false" aria-controls="ticketNav">
+              <span>◇</span>Ticket System <span class="chevron">⌄</span>
+            </button>
+            <div class="nav-children" id="ticketNav">
+              <a class="nav-item nav-child" href="#all-tickets" data-nav="All Tickets">All Tickets</a>
+              <a class="nav-item nav-child" href="#open-tickets" data-nav="Open Tickets">Open Tickets</a>
+              <a class="nav-item nav-child" href="#create-ticket" data-nav="Create Ticket">Create Ticket</a>
+            </div>
+          </section>
+
+          <section class="nav-group">
+            <button class="nav-item nav-parent" type="button" aria-expanded="false" aria-controls="staffNav">
+              <span>♙</span>Staff Database <span class="chevron">⌄</span>
+            </button>
+            <div class="nav-children" id="staffNav">
+              <a class="nav-item nav-child" href="#staff-dashboard" data-nav="Staff Dashboard">Dashboard</a>
+              <a class="nav-item nav-child" href="#manage-staff" data-nav="Manage Staff">Manage Staff</a>
+            </div>
+          </section>
+
+          <a class="nav-item" href="#settings" data-nav="Settings"><span>⚙</span>Settings</a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button class="collapse-control" id="sidebarCollapse" type="button"><span>←</span> Collapse sidebar</button>
+          <a class="feedback" href="mailto:hello@panchmihub.example">Give feedback <span>↗</span></a>
+        </div>
+      </aside>
+
+      <div class="main-shell">
+        <header class="topbar">
+          <button class="icon-button menu-button" id="menuButton" aria-label="Open navigation" title="Open navigation">☰</button>
+          <div class="workspace-label"><span class="workspace-dot"></span> ERP workspace</div>
+          <label class="global-search" for="globalSearch">
+            <span aria-hidden="true">⌕</span>
+            <input id="globalSearch" type="search" placeholder="Search anything" />
+            <kbd>⌘ K</kbd>
+          </label>
+          <div class="top-actions">
+            <button class="icon-button" id="themeToggle" type="button" aria-label="Switch color mode" title="Switch color mode">◐</button>
+            <button class="icon-button notification-button" id="notifications" type="button" aria-label="Open notifications" title="Notifications">♢<span class="notification-dot"></span></button>
+            <button class="account-button" id="accountMenu" type="button" aria-expanded="false">
+              <span class="avatar">P</span><span class="account-copy"><strong>Account</strong><small>Administrator</small></span><span aria-hidden="true">⌄</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="workspace" id="client-database">
+          <div class="page-heading">
+            <div>
+              <p class="breadcrumb">Client Database <span>/</span> Dashboard</p>
+              <h1>Client Database</h1>
+            </div>
+            <div class="heading-actions">
+              <button class="secondary-button" id="printButton" type="button">Print report</button>
+              <button class="icon-button" id="refreshButton" type="button" aria-label="Refresh data" title="Refresh data">↻</button>
+            </div>
+          </div>
+
+          <section class="financial-summary" aria-label="Financial summary">
+            <div class="summary-cell"><span>Total clients</span><strong id="clientCount">0</strong></div>
+            <div class="summary-cell"><span>Total business amount</span><strong id="businessTotal">₹0.00</strong></div>
+            <div class="summary-cell"><span>Amount received</span><strong id="receivedTotal">₹0.00</strong></div>
+            <div class="summary-cell"><span>Outstanding amount</span><strong id="outstandingTotal">₹0.00</strong></div>
+            <div class="summary-cell"><span>Total refunded</span><strong id="refundTotal">₹0.00</strong></div>
+          </section>
+
+          <section class="records-panel" aria-labelledby="recordsTitle">
+            <div class="panel-heading">
+              <div>
+                <h2 id="recordsTitle">Client records</h2>
+                <p>Business information for the selected reporting period.</p>
+              </div>
+              <span class="record-count" id="recordCount">0 records</span>
+            </div>
+
+            <div class="filters" aria-label="Filter client records">
+              <label class="search-field" for="clientSearch"><span aria-hidden="true">⌕</span><input id="clientSearch" type="search" placeholder="Search client or business name" /></label>
+              <label class="select-field"><span class="sr-only">Month and year</span><select id="monthFilter"><option value="all">All months</option><option value="2026-11">November 2026</option><option value="2026-12">December 2026</option></select></label>
+              <label class="select-field"><span class="sr-only">Client status</span><select id="statusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+              <label class="select-field"><span class="sr-only">Payment status</span><select id="paymentFilter"><option value="all">All payments</option><option value="paid">Paid</option><option value="outstanding">Outstanding</option></select></label>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Client name</th><th>Business name</th><th>Associated month</th><th>Total amount</th><th>Amount received</th><th>Outstanding amount</th><th>Refund amount</th><th>Status</th></tr>
+                </thead>
+                <tbody id="clientRows"></tbody>
+              </table>
+              <div class="empty-state" id="emptyState">
+                <div class="empty-icon" aria-hidden="true">◫</div>
+                <h3>No client records yet</h3>
+                <p>Client records will appear here once they are added through the management area.</p>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="script.js"></script>
+  </body>
+</html>
