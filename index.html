@@ -98,7 +98,7 @@
           </div>
         </header>
 
-        <main class="workspace" id="client-database">
+        <main class="workspace" id="workspace" tabindex="-1">
           <div class="page-heading">
             <div>
               <p class="breadcrumb">Client Database <span>/</span> Dashboard</p>
@@ -116,6 +116,7 @@
             <div class="summary-cell"><span>Amount received</span><strong id="receivedTotal">₹0.00</strong></div>
             <div class="summary-cell"><span>Outstanding amount</span><strong id="outstandingTotal">₹0.00</strong></div>
             <div class="summary-cell"><span>Total refunded</span><strong id="refundTotal">₹0.00</strong></div>
+            <div class="summary-cell refund-raised"><span>Refund amount raised</span><strong id="refundRaised">₹0.00</strong><small>Requested, not issued</small></div>
           </section>
 
           <section class="records-panel" aria-labelledby="recordsTitle">
@@ -129,7 +130,7 @@
 
             <div class="filters" aria-label="Filter client records">
               <label class="search-field" for="clientSearch"><span aria-hidden="true">⌕</span><input id="clientSearch" type="search" placeholder="Search client or business name" /></label>
-              <label class="select-field"><span class="sr-only">Month and year</span><select id="monthFilter"><option value="all">All months</option><option value="2026-11">November 2026</option><option value="2026-12">December 2026</option></select></label>
+              <label class="select-field"><span class="sr-only">Month and year</span><select id="monthFilter"><option value="all">All months</option><option value="2026-08">August 2026</option><option value="2026-09">September 2026</option><option value="2026-10">October 2026</option><option value="2026-11">November 2026</option><option value="2026-12">December 2026</option></select></label>
               <label class="select-field"><span class="sr-only">Client status</span><select id="statusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
               <label class="select-field"><span class="sr-only">Payment status</span><select id="paymentFilter"><option value="all">All payments</option><option value="paid">Paid</option><option value="outstanding">Outstanding</option></select></label>
             </div>
@@ -137,7 +138,7 @@
             <div class="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Client name</th><th>Business name</th><th>Associated month</th><th>Total amount</th><th>Amount received</th><th>Outstanding amount</th><th>Refund amount</th><th>Status</th></tr>
+                  <tr><th>Client name</th><th>Business name</th><th>Associated month</th><th>Total amount</th><th>Amount received</th><th>Outstanding amount</th><th>Refund amount</th><th>Client status</th><th>Ticket status</th></tr>
                 </thead>
                 <tbody id="clientRows"></tbody>
               </table>

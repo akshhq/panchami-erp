@@ -1,102 +1,111 @@
 (function () {
-  const CLIENT_RECORDS = [];
-
-  function filterClientRecords(records, query) {
-    const normalizedQuery = String(query || '').trim().toLowerCase();
-    if (!normalizedQuery) return records;
-
-    return records.filter((record) =>
-      [record.client, record.business].some((value) => String(value || '').toLowerCase().includes(normalizedQuery))
-    );
+  const STORAGE_KEY = 'panchmihub-static-erp-v2';
+  const NAV_VIEWS = {
+    Overview: 'overview', 'Client Database': 'clients-dashboard', 'Manage Clients': 'clients-manage', 'Archived Clients': 'clients-archived',
+    'Financial Overview': 'finance-overview', Transactions: 'transactions', Refunds: 'refunds', 'All Tickets': 'tickets-all', 'Open Tickets': 'tickets-open',
+    'Create Ticket': 'tickets-create', 'Staff Dashboard': 'staff-dashboard', 'Manage Staff': 'staff-manage', Settings: 'settings',
+  };
+  const DEFAULT_STATE = {
+    clients: [
+      { id: 'CL-001', client: 'Maurice Applicances', business: 'Maurice Applicances', month: 'August 2026', monthKey: '2026-08', total: 8000, received: 8000, outstanding: 0, refund: 0, status: 'Active', paymentStatus: 'paid', ticket: '', archived: false },
+      { id: 'CL-002', client: 'Mauruce Solar', business: 'Mauruce Solar', month: 'September 2026', monthKey: '2026-09', total: 15000, received: 15000, outstanding: 0, refund: 0, status: 'Active', paymentStatus: 'paid', ticket: '', archived: false },
+      { id: 'CL-003', client: 'Rings Wood Play School', business: 'Rings Wood Play School', month: 'October 2026', monthKey: '2026-10', total: 49700, received: 49700, outstanding: 0, refund: 0, status: 'Active', paymentStatus: 'paid', ticket: '', archived: false },
+      { id: 'CL-004', client: 'Trippo Travels', business: 'Trippo Travels', month: 'November 2026', monthKey: '2026-11', total: 65300, received: 65300, outstanding: 0, refund: 0, status: 'Active', paymentStatus: 'paid', ticket: 'Approved', archived: false },
+      { id: 'CL-005', client: 'Brahmnmitra', business: 'Brahmnmitra', month: 'November 2026', monthKey: '2026-11', total: 55000, received: 55000, outstanding: 0, refund: 0, status: 'Active', paymentStatus: 'paid', ticket: '', archived: false },
+    ],
+    refunds: [{ id: 'RF-001', clientId: 'CL-004', amount: 162700, status: 'Requested', reason: 'Refund amount raised', created: 'November 2026' }],
+    tickets: [{ id: 'TK-001', clientId: 'CL-004', subject: 'Refund request', category: 'Refund Request', requested: 162700, priority: 'High', status: 'Approved', source: 'Phone Call', created: 'November 2026' }],
+    transactions: [], staff: [],
+  };
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+  const money = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(Number(value) || 0);
+  const number = (value) => Math.max(0, Number(value) || 0);
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
+  const monthLabel = (monthKey) => { const [year, month] = String(monthKey || '').split('-').map(Number); return year && month ? new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1))) : ''; };
+  const nextId = (prefix, items) => `${prefix}-${String(items.reduce((highest, item) => Math.max(highest, Number(String(item.id || '').split('-')[1]) || 0), 0) + 1).padStart(3, '0')}`;
+  function createClientRecord(input, existingCount) {
+    const total = number(input.total); const received = Math.min(total, number(input.received)); const monthKey = String(input.monthKey || '');
+    return { id: `CL-${String(Number(existingCount) + 1).padStart(3, '0')}`, client: String(input.client || '').trim(), business: String(input.business || '').trim(), month: monthLabel(monthKey), monthKey, total, received, outstanding: total - received, refund: 0, status: input.status || 'Active', paymentStatus: received >= total ? 'paid' : 'outstanding', ticket: '', archived: false };
   }
-
-  function currency(value) {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(value);
-  }
-
-  function renderRecords(records) {
-    const tbody = document.getElementById('clientRows');
-    const emptyState = document.getElementById('emptyState');
-    const recordCount = document.getElementById('recordCount');
-    if (!tbody || !emptyState || !recordCount) return;
-
-    tbody.innerHTML = records.map((record) => `
-      <tr>
-        <td><strong>${record.client}</strong></td><td>${record.business}</td><td>${record.month}</td>
-        <td>${currency(record.total)}</td><td>${currency(record.received)}</td><td>${currency(record.outstanding)}</td><td>${currency(record.refund)}</td>
-        <td><span class="status-active">${record.status}</span></td>
-      </tr>`).join('');
-    emptyState.hidden = records.length > 0;
-    recordCount.textContent = `${records.length} ${records.length === 1 ? 'record' : 'records'}`;
-  }
-
-  function showToast(message) {
-    const toast = document.getElementById('toast');
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add('is-visible');
-    window.clearTimeout(showToast.timer);
-    showToast.timer = window.setTimeout(() => toast.classList.remove('is-visible'), 2800);
-  }
-
-  function setActiveNav(link) {
-    document.querySelectorAll('.nav-child, .nav-list > .nav-item').forEach((item) => item.classList.remove('is-active'));
-    link.classList.add('is-active');
-  }
-
-  function initializeDashboard() {
-    const appShell = document.getElementById('appShell');
-    const clientSearch = document.getElementById('clientSearch');
-    const globalSearch = document.getElementById('globalSearch');
-    const sidebar = document.querySelector('.sidebar');
-
-    renderRecords(CLIENT_RECORDS);
-
-    document.querySelectorAll('.nav-parent').forEach((button) => {
-      button.addEventListener('click', () => {
-        const group = button.closest('.nav-group');
-        const isExpanded = group.classList.toggle('is-expanded');
-        button.setAttribute('aria-expanded', String(isExpanded));
-      });
-    });
-
-    document.querySelectorAll('[data-nav]').forEach((link) => {
-      link.addEventListener('click', (event) => {
-        event.preventDefault();
-        setActiveNav(link);
-        if (link.dataset.nav !== 'Client Database') showToast(`${link.dataset.nav} is ready for its dedicated page.`);
-        sidebar.classList.remove('is-open');
-      });
-    });
-
-    const updateSearch = () => renderRecords(filterClientRecords(CLIENT_RECORDS, clientSearch.value));
-    clientSearch.addEventListener('input', updateSearch);
-    globalSearch.addEventListener('input', () => {
-      clientSearch.value = globalSearch.value;
-      updateSearch();
-    });
-
-    document.getElementById('sidebarCollapse').addEventListener('click', () => appShell.classList.toggle('is-collapsed'));
-    document.getElementById('menuButton').addEventListener('click', () => sidebar.classList.add('is-open'));
-    document.getElementById('sidebarClose').addEventListener('click', () => sidebar.classList.remove('is-open'));
-    document.getElementById('themeToggle').addEventListener('click', () => document.body.classList.toggle('is-light'));
-    document.getElementById('notifications').addEventListener('click', () => showToast('You are all caught up.'));
-    document.getElementById('askAgent').addEventListener('click', () => globalSearch.focus());
-    document.getElementById('refreshButton').addEventListener('click', () => { renderRecords(CLIENT_RECORDS); showToast('Client records are up to date.'); });
-    document.getElementById('printButton').addEventListener('click', () => window.print());
-    document.getElementById('accountMenu').addEventListener('click', (event) => {
-      const expanded = event.currentTarget.getAttribute('aria-expanded') === 'true';
-      event.currentTarget.setAttribute('aria-expanded', String(!expanded));
-      showToast(expanded ? 'Account menu closed.' : 'Account settings are available in the full application.');
-    });
-    document.addEventListener('keydown', (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        globalSearch.focus();
-      }
+  function filterClientRecords(records, filters = '') {
+    const selected = typeof filters === 'string' ? { query: filters, month: 'all', status: 'all', payment: 'all' } : { query: '', month: 'all', status: 'all', payment: 'all', ...filters };
+    const query = String(selected.query || '').trim().toLowerCase();
+    return records.filter((record) => {
+      const matchesQuery = !query || [record.client, record.business, record.id].some((value) => String(value || '').toLowerCase().includes(query));
+      return matchesQuery && (selected.month === 'all' || record.monthKey === selected.month) && (selected.status === 'all' || String(record.status || '').toLowerCase() === selected.status) && (selected.payment === 'all' || record.paymentStatus === selected.payment);
     });
   }
-
-  if (typeof module !== 'undefined' && module.exports) module.exports = { filterClientRecords };
-  if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', initializeDashboard);
+  function readState() { try { const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY)); return saved && Array.isArray(saved.clients) ? { ...clone(DEFAULT_STATE), ...saved } : clone(DEFAULT_STATE); } catch { return clone(DEFAULT_STATE); } }
+  const state = { data: typeof window === 'undefined' ? clone(DEFAULT_STATE) : readState(), view: 'clients-dashboard' };
+  const saveState = () => { if (typeof window !== 'undefined') window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data)); };
+  const activeClients = () => state.data.clients.filter((client) => !client.archived);
+  const clientById = (id) => state.data.clients.find((client) => client.id === id);
+  const getTotals = (clients = activeClients()) => clients.reduce((totals, client) => ({ total: totals.total + client.total, received: totals.received + client.received, outstanding: totals.outstanding + client.outstanding, refund: totals.refund + client.refund }), { total: 0, received: 0, outstanding: 0, refund: 0 });
+  const refundRaised = () => state.data.refunds.reduce((sum, refund) => sum + (['Rejected', 'Cancelled'].includes(refund.status) ? 0 : refund.amount), 0);
+  const clientOptions = () => activeClients().map((client) => `<option value="${client.id}">${escapeHtml(client.client)}</option>`).join('');
+  const months = (selected = '') => ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map((value) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${monthLabel(value)}</option>`).join('');
+  function toast(message) { const node = document.getElementById('toast'); if (!node) return; node.textContent = message; node.classList.add('is-visible'); window.clearTimeout(toast.timer); toast.timer = window.setTimeout(() => node.classList.remove('is-visible'), 2800); }
+  const heading = (path, title, actions = '') => `<div class="page-heading"><div><p class="breadcrumb">${path}</p><h1>${title}</h1></div><div class="heading-actions">${actions}</div></div>`;
+  const status = (value, ticket = false) => `<span class="${ticket ? 'ticket-approved' : 'status-active'}">${escapeHtml(value)}</span>`;
+  const noRecords = (icon, title, text, action = '') => `<div class="empty-state"><div class="empty-icon">${icon}</div><h3>${title}</h3><p>${text}</p>${action}</div>`;
+  function summary() { const totals = getTotals(); return `<section class="financial-summary"><div class="summary-cell"><span>Total clients</span><strong>${activeClients().length}</strong></div><div class="summary-cell"><span>Total business amount</span><strong>${money(totals.total)}</strong></div><div class="summary-cell"><span>Amount received</span><strong>${money(totals.received)}</strong></div><div class="summary-cell"><span>Outstanding amount</span><strong>${money(totals.outstanding)}</strong></div><div class="summary-cell"><span>Total refunded</span><strong>${money(totals.refund)}</strong></div><div class="summary-cell refund-raised"><span>Refund amount raised</span><strong>${money(refundRaised())}</strong><small>Requested, not issued</small></div></section>`; }
+  function clientTable(clients, mode = 'report') {
+    const rows = clients.map((client) => `<tr><td><strong>${escapeHtml(client.client)}</strong><small>${client.id}</small></td><td>${escapeHtml(client.business)}</td><td>${client.month}</td><td>${money(client.total)}</td><td>${money(client.received)}</td><td>${money(client.outstanding)}</td><td>${money(client.refund)}</td><td>${status(client.status)}</td>${mode === 'report' ? `<td>${client.ticket ? status(client.ticket, true) : '<span class="empty-ticket">—</span>'}</td>` : `<td class="row-actions">${mode === 'archived' ? `<button class="table-action" data-restore-client="${client.id}">Restore</button><button class="table-action danger" data-delete-client="${client.id}">Delete</button>` : `<button class="table-action" data-edit-client="${client.id}">Edit</button><button class="table-action danger" data-archive-client="${client.id}">Archive</button>`}</td>`}</tr>`).join('');
+    const message = mode === 'archived' ? ['No archived clients', 'Archived client records can be restored from here.'] : ['No client records found', 'Try changing the search or filter settings.'];
+    return `<div class="table-wrap"><table><thead><tr><th>Client name</th><th>Business name</th><th>Associated month</th><th>Total amount</th><th>Amount received</th><th>Outstanding amount</th><th>Refund amount</th><th>Client status</th><th>${mode === 'report' ? 'Ticket status' : 'Actions'}</th></tr></thead><tbody>${rows}</tbody></table>${clients.length ? '' : noRecords('◫', message[0], message[1])}</div>`;
+  }
+  const filters = () => `<div class="filters"><label class="search-field"><span>⌕</span><input id="clientSearch" type="search" placeholder="Search client, business or ID" /></label><label class="select-field"><select id="monthFilter"><option value="all">All months</option>${months()}</select></label><label class="select-field"><select id="statusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label class="select-field"><select id="paymentFilter"><option value="all">All payments</option><option value="paid">Paid</option><option value="outstanding">Outstanding</option></select></label></div>`;
+  function overview() { const approved = state.data.tickets.filter((ticket) => ticket.status === 'Approved').length; return `${heading('Overview', 'Business overview', '<button class="primary-button" data-view="clients-manage">Manage clients</button>')}${summary()}<section class="dashboard-grid"><article class="surface-card"><div class="card-label">Tickets</div><strong>${state.data.tickets.length}</strong><p>${approved} approved ticket${approved === 1 ? '' : 's'} in the system.</p><button class="text-button" data-view="tickets-all">View all tickets</button></article><article class="surface-card"><div class="card-label">Refund requests</div><strong>${money(refundRaised())}</strong><p>${state.data.refunds.length} request${state.data.refunds.length === 1 ? '' : 's'} currently tracked.</p><button class="text-button" data-view="refunds">Manage refunds</button></article><article class="surface-card"><div class="card-label">December activity</div><strong>0</strong><p>No business has been recorded for December.</p><button class="text-button" data-view="clients-dashboard">View records</button></article></section>`; }
+  function clientDashboard() { return `${heading('Client Database / Dashboard', 'Client Database', '<button class="secondary-button" data-print>Print report</button>')}${summary()}<section class="records-panel"><div class="panel-heading"><div><h2>Client records</h2><p>Business information for the selected reporting period.</p></div><span class="record-count" id="recordCount">${activeClients().length} records</span></div>${filters()}<div id="clientTableArea">${clientTable(activeClients())}</div></section>`; }
+  function clientManage() { return `${heading('Client Database / Manage Clients', 'Manage clients')}<section class="records-panel form-panel"><div class="panel-heading"><div><h2 id="clientFormTitle">Add client record</h2><p>Changes are saved in this browser.</p></div></div><form id="clientForm" class="management-form"><input id="clientEditId" type="hidden" /><label>Client name<input name="client" required placeholder="Client name" /></label><label>Business name<input name="business" required placeholder="Business name" /></label><label>Associated month<select name="monthKey">${months('2026-11')}</select></label><label>Client status<select name="status"><option>Active</option><option>Inactive</option></select></label><label>Total agreed amount<input name="total" type="number" min="0" step="0.01" required /></label><label>Amount received<input name="received" type="number" min="0" step="0.01" required /></label><div class="form-actions"><button class="primary-button" type="submit" id="clientSubmit">Save client record</button><button class="secondary-button" type="button" data-cancel-client hidden>Cancel edit</button></div></form></section><section class="records-panel"><div class="panel-heading"><div><h2>Active client records</h2><p>Edit details or archive a record when it is no longer active.</p></div><span class="record-count">${activeClients().length} records</span></div>${clientTable(activeClients(), 'manage')}</section>`; }
+  function archivedClients() { const archived = state.data.clients.filter((client) => client.archived); return `${heading('Client Database / Archived Clients', 'Archived clients')}<section class="records-panel"><div class="panel-heading"><div><h2>Archived records</h2><p>Restore a record to make it available on dashboards again.</p></div><span class="record-count">${archived.length} records</span></div>${clientTable(archived, 'archived')}</section>`; }
+  function financeOverview() { const totals = getTotals(); return `${heading('Financial Management / Overview', 'Financial overview', '<button class="primary-button" data-view="transactions">Record payment</button>')}${summary()}<section class="dashboard-grid"><article class="surface-card"><div class="card-label">Net amount received</div><strong>${money(totals.received - totals.refund)}</strong><p>Gross received less completed refunds.</p></article><article class="surface-card"><div class="card-label">Payment status</div><strong>${activeClients().filter((client) => client.paymentStatus === 'paid').length}/${activeClients().length}</strong><p>Active client records marked paid.</p></article><article class="surface-card"><div class="card-label">Refunds issued</div><strong>${money(totals.refund)}</strong><p>Only issued refunds change this total.</p></article></section><section class="records-panel"><div class="panel-heading"><div><h2>Client-wise financial breakdown</h2><p>Financial position for active client records.</p></div></div>${clientTable(activeClients())}</section>`; }
+  function transactions() { const entries = state.data.transactions; return `${heading('Financial Management / Transactions', 'Manage transactions')}<section class="records-panel form-panel"><div class="panel-heading"><div><h2>Record payment</h2><p>A payment updates the chosen client’s received and outstanding amounts.</p></div></div><form id="transactionForm" class="management-form compact-form"><label>Client<select name="clientId" required><option value="">Select client</option>${clientOptions()}</select></label><label>Payment amount<input name="amount" type="number" min="0.01" step="0.01" required /></label><label>Payment month<select name="monthKey">${months('2026-11')}</select></label><div class="form-actions"><button class="primary-button">Record payment</button></div></form></section><section class="records-panel"><div class="panel-heading"><div><h2>Payment history</h2><p>Payments recorded from this browser.</p></div><span class="record-count">${entries.length} entries</span></div><div class="table-wrap"><table class="short-table"><thead><tr><th>Transaction ID</th><th>Client</th><th>Associated month</th><th>Amount received</th></tr></thead><tbody>${entries.map((entry) => `<tr><td>${entry.id}</td><td>${escapeHtml(clientById(entry.clientId)?.client || 'Archived client')}</td><td>${entry.month}</td><td>${money(entry.amount)}</td></tr>`).join('')}</tbody></table>${entries.length ? '' : noRecords('₹', 'No payment entries yet', 'Record a manual payment to create the first transaction entry.')}</div></section>`; }
+  function refunds() { return `${heading('Financial Management / Refunds', 'Refund management')}<section class="records-panel form-panel"><div class="panel-heading"><div><h2>Raise a refund request</h2><p>Submitting a request does not issue a refund or reduce received totals.</p></div></div><form id="refundForm" class="management-form compact-form"><label>Client<select name="clientId" required><option value="">Select client</option>${clientOptions()}</select></label><label>Amount raised<input name="amount" type="number" min="0.01" step="0.01" required /></label><label>Refund status<select name="status"><option>Requested</option><option>Under Review</option><option>Approved</option><option>Processing</option><option>Refunded</option><option>Rejected</option><option>Cancelled</option></select></label><label>Reason<input name="reason" required placeholder="Reason for refund" /></label><div class="form-actions"><button class="primary-button">Save refund request</button></div></form></section><section class="records-panel"><div class="panel-heading"><div><h2>Refund requests</h2><p>Only records marked Refunded affect total refunds issued.</p></div><span class="record-count">${state.data.refunds.length} requests</span></div><div class="table-wrap"><table class="short-table"><thead><tr><th>Refund ID</th><th>Client</th><th>Amount raised</th><th>Reason</th><th>Status</th><th>Update</th></tr></thead><tbody>${state.data.refunds.map((refund) => `<tr><td>${refund.id}</td><td>${escapeHtml(clientById(refund.clientId)?.client || 'Archived client')}</td><td>${money(refund.amount)}</td><td>${escapeHtml(refund.reason)}</td><td>${status(refund.status, true)}</td><td><select class="inline-select" data-refund-status="${refund.id}">${['Requested', 'Under Review', 'Approved', 'Processing', 'Refunded', 'Rejected', 'Cancelled'].map((item) => `<option ${refund.status === item ? 'selected' : ''}>${item}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></section>`; }
+  function tickets(openOnly = false) { const records = state.data.tickets.filter((ticket) => !openOnly || !['Approved', 'Resolved', 'Closed', 'Rejected'].includes(ticket.status)); return `${heading(`Ticket System / ${openOnly ? 'Open Tickets' : 'All Tickets'}`, openOnly ? 'Open tickets' : 'All tickets', '<button class="primary-button" data-view="tickets-create">Create ticket</button>')}<section class="records-panel"><div class="panel-heading"><div><h2>Ticket records</h2><p>Manage client support and refund requests.</p></div><span class="record-count">${records.length} tickets</span></div><div class="table-wrap"><table class="short-table"><thead><tr><th>Ticket ID</th><th>Client</th><th>Subject</th><th>Category</th><th>Requested amount</th><th>Priority</th><th>Status</th><th>Source</th><th>Update</th></tr></thead><tbody>${records.map((ticket) => `<tr><td>${ticket.id}</td><td>${escapeHtml(clientById(ticket.clientId)?.client || 'Archived client')}</td><td>${escapeHtml(ticket.subject)}</td><td>${escapeHtml(ticket.category)}</td><td>${money(ticket.requested)}</td><td>${escapeHtml(ticket.priority)}</td><td>${status(ticket.status, true)}</td><td>${escapeHtml(ticket.source)}</td><td><select class="inline-select" data-ticket-status="${ticket.id}">${['Open', 'Under Review', 'In Progress', 'Approved', 'Resolved', 'Closed', 'Rejected'].map((item) => `<option ${ticket.status === item ? 'selected' : ''}>${item}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>${records.length ? '' : noRecords('◇', 'No open tickets', 'All tickets are closed or approved.')}</div></section>`; }
+  function ticketCreate() { return `${heading('Ticket System / Create Ticket', 'Create ticket')}<section class="records-panel form-panel"><div class="panel-heading"><div><h2>New support ticket</h2><p>Create a ticket for a client, including a refund request if needed.</p></div></div><form id="ticketForm" class="management-form"><label>Client<select name="clientId" required><option value="">Select client</option>${clientOptions()}</select></label><label>Subject<input name="subject" required placeholder="Ticket subject" /></label><label>Category<select name="category"><option>Refund Request</option><option>Payment Issue</option><option>Service Complaint</option><option>Technical Issue</option><option>General Inquiry</option><option>Other</option></select></label><label>Priority<select name="priority"><option>Low</option><option selected>Medium</option><option>High</option><option>Urgent</option></select></label><label>Requested amount<input name="requested" type="number" min="0" step="0.01" value="0" /></label><label>Creation source<select name="source"><option>Manually Created</option><option>Phone Call</option><option>WhatsApp</option><option>Email</option><option>In Person</option></select></label><label class="full-field">Description<textarea name="description" required placeholder="Describe the client’s request"></textarea></label><div class="form-actions"><button class="primary-button">Create ticket</button><button class="secondary-button" type="button" data-view="tickets-all">Cancel</button></div></form></section>`; }
+  function staff(manage = false) { const members = state.data.staff; return `${heading(`Staff Database / ${manage ? 'Manage Staff' : 'Dashboard'}`, manage ? 'Manage staff' : 'Staff database', manage ? '' : '<button class="primary-button" data-view="staff-manage">Add staff member</button>')}${manage ? `<section class="records-panel form-panel"><div class="panel-heading"><div><h2>Add staff member</h2><p>The staff module starts empty and only contains records you add.</p></div></div><form id="staffForm" class="management-form compact-form"><label>Staff name<input name="name" required /></label><label>Designation<input name="designation" required /></label><label>Department<input name="department" required /></label><label>Joining month<select name="monthKey">${months('2026-11')}</select></label><div class="form-actions"><button class="primary-button">Add staff member</button></div></form></section>` : ''}<section class="records-panel"><div class="panel-heading"><div><h2>${members.length ? 'Staff records' : 'No staff members yet'}</h2><p>${members.length ? 'Staff added to this browser are listed below.' : 'Client and ticket workflows can be used without staff records.'}</p></div>${manage ? `<span class="record-count">${members.length} staff</span>` : ''}</div>${members.length ? `<div class="table-wrap"><table class="short-table"><thead><tr><th>Staff ID</th><th>Name</th><th>Designation</th><th>Department</th><th>Joining month</th></tr></thead><tbody>${members.map((member) => `<tr><td>${member.id}</td><td>${escapeHtml(member.name)}</td><td>${escapeHtml(member.designation)}</td><td>${escapeHtml(member.department)}</td><td>${member.month}</td></tr>`).join('')}</tbody></table></div>` : noRecords('♙', 'No staff members yet', 'Add a staff member only when you have a real record to include.', manage ? '' : '<button class="primary-button" data-view="staff-manage">Add staff member</button>')}</section>`; }
+  function settings() { return `${heading('Settings', 'Settings')}<section class="settings-grid"><article class="surface-card"><div class="card-label">Data storage</div><h2>Browser data</h2><p>Changes are saved in this browser. Export a backup before clearing it.</p><div class="form-actions"><button class="secondary-button" data-export>Export data</button><button class="secondary-button danger-button" data-reset>Clear local data</button></div></article><article class="surface-card"><div class="card-label">Appearance</div><h2>Workspace theme</h2><p>Use the top navigation control to switch the page background mode.</p><button class="text-button" data-theme>Switch color mode</button></article></section>`; }
+  function render() {
+    const content = { overview, 'clients-dashboard': clientDashboard, 'clients-manage': clientManage, 'clients-archived': archivedClients, 'finance-overview': financeOverview, transactions, refunds, 'tickets-all': () => tickets(false), 'tickets-open': () => tickets(true), 'tickets-create': ticketCreate, 'staff-dashboard': () => staff(false), 'staff-manage': () => staff(true), settings };
+    const workspace = document.getElementById('workspace'); workspace.innerHTML = (content[state.view] || clientDashboard)();
+    const nav = Object.entries(NAV_VIEWS).find(([, view]) => view === state.view)?.[0]; document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('is-active', link.dataset.nav === nav)); bindFilters();
+  }
+  function setView(view) { state.view = view; render(); }
+  function bindFilters() { const search = document.getElementById('clientSearch'); if (!search) return; const refresh = () => { const results = filterClientRecords(activeClients(), { query: search.value, month: document.getElementById('monthFilter').value, status: document.getElementById('statusFilter').value, payment: document.getElementById('paymentFilter').value }); document.getElementById('clientTableArea').innerHTML = clientTable(results); document.getElementById('recordCount').textContent = `${results.length} ${results.length === 1 ? 'record' : 'records'}`; }; [search, document.getElementById('monthFilter'), document.getElementById('statusFilter'), document.getElementById('paymentFilter')].forEach((control) => control.addEventListener(control === search ? 'input' : 'change', refresh)); }
+  function resetClientForm() { const form = document.getElementById('clientForm'); if (!form) return; form.reset(); document.getElementById('clientEditId').value = ''; document.getElementById('clientFormTitle').textContent = 'Add client record'; document.getElementById('clientSubmit').textContent = 'Save client record'; document.querySelector('[data-cancel-client]').hidden = true; }
+  function editClient(id) { const client = clientById(id); const form = document.getElementById('clientForm'); if (!client || !form) return; ['client', 'business', 'monthKey', 'status', 'total', 'received'].forEach((field) => { form[field].value = client[field]; }); document.getElementById('clientEditId').value = client.id; document.getElementById('clientFormTitle').textContent = `Edit ${client.client}`; document.getElementById('clientSubmit').textContent = 'Save changes'; document.querySelector('[data-cancel-client]').hidden = false; form.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  function updateRefundStatus(refund, newStatus) { const changed = refund.status !== newStatus; const wasRefunded = refund.status === 'Refunded'; refund.status = newStatus; const client = clientById(refund.clientId); if (changed && client && wasRefunded !== (newStatus === 'Refunded')) client.refund = Math.max(0, client.refund + (newStatus === 'Refunded' ? refund.amount : -refund.amount)); }
+  function handleClick(event) {
+    const button = event.target.closest('button, [data-view]'); if (!button) return;
+    if (button.dataset.view) { setView(button.dataset.view); return; }
+    if (button.dataset.editClient) { editClient(button.dataset.editClient); return; }
+    if (button.dataset.archiveClient) { const client = clientById(button.dataset.archiveClient); if (client && confirm(`Archive ${client.client}?`)) { client.archived = true; saveState(); toast('Client archived.'); render(); } return; }
+    if (button.dataset.restoreClient) { const client = clientById(button.dataset.restoreClient); if (client) { client.archived = false; saveState(); toast('Client restored.'); render(); } return; }
+    if (button.dataset.deleteClient) { const client = clientById(button.dataset.deleteClient); if (client && confirm(`Delete ${client.client}? This cannot be undone.`)) { state.data.clients = state.data.clients.filter((item) => item.id !== client.id); saveState(); toast('Client permanently deleted.'); render(); } return; }
+    if (button.hasAttribute('data-cancel-client')) { resetClientForm(); return; }
+    if (button.hasAttribute('data-print')) { print(); return; }
+    if (button.hasAttribute('data-theme')) { document.body.classList.toggle('is-light'); return; }
+    if (button.hasAttribute('data-export')) { const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'panchmihub-data.json'; link.click(); URL.revokeObjectURL(url); toast('Data export prepared.'); return; }
+    if (button.hasAttribute('data-reset') && confirm('Clear all locally stored changes and restore the supplied records?')) { localStorage.removeItem(STORAGE_KEY); state.data = clone(DEFAULT_STATE); toast('Local data reset.'); render(); }
+  }
+  function handleChange(event) { const ticket = state.data.tickets.find((item) => item.id === event.target.dataset.ticketStatus); const refund = state.data.refunds.find((item) => item.id === event.target.dataset.refundStatus); if (ticket) { ticket.status = event.target.value; const client = clientById(ticket.clientId); if (client && ticket.status === 'Approved') client.ticket = 'Approved'; saveState(); toast('Ticket status updated.'); render(); } if (refund) { updateRefundStatus(refund, event.target.value); saveState(); toast('Refund status updated.'); render(); } }
+  function handleSubmit(event) {
+    event.preventDefault(); const form = event.target; const input = Object.fromEntries(new FormData(form));
+    if (form.id === 'clientForm') { const existing = document.getElementById('clientEditId').value; if (existing) { const client = clientById(existing); Object.assign(client, createClientRecord(input, Number(existing.split('-')[1]) - 1), { id: existing, refund: client.refund, ticket: client.ticket, archived: client.archived }); toast('Client record updated.'); } else { state.data.clients.push(createClientRecord(input, Math.max(...state.data.clients.map((client) => Number(client.id.split('-')[1])), 0))); toast('Client record added.'); } saveState(); render(); }
+    if (form.id === 'transactionForm') { const client = clientById(input.clientId); const amount = number(input.amount); if (!client || !amount) return; client.received = Math.min(client.total, client.received + amount); client.outstanding = client.total - client.received; client.paymentStatus = client.outstanding ? 'outstanding' : 'paid'; state.data.transactions.push({ id: nextId('TX', state.data.transactions), clientId: client.id, amount, month: monthLabel(input.monthKey) }); saveState(); toast('Payment recorded.'); render(); }
+    if (form.id === 'refundForm') { const refund = { id: nextId('RF', state.data.refunds), clientId: input.clientId, amount: number(input.amount), status: 'Requested', reason: input.reason.trim(), created: 'November 2026' }; state.data.refunds.push(refund); updateRefundStatus(refund, input.status); saveState(); toast('Refund request saved.'); render(); }
+    if (form.id === 'ticketForm') { state.data.tickets.push({ id: nextId('TK', state.data.tickets), clientId: input.clientId, subject: input.subject.trim(), category: input.category, requested: number(input.requested), priority: input.priority, status: 'Open', source: input.source, created: 'November 2026', description: input.description.trim() }); saveState(); toast('Ticket created.'); setView('tickets-all'); }
+    if (form.id === 'staffForm') { state.data.staff.push({ id: nextId('ST', state.data.staff), name: input.name.trim(), designation: input.designation.trim(), department: input.department.trim(), month: monthLabel(input.monthKey) }); saveState(); toast('Staff member added.'); render(); }
+  }
+  function initialize() {
+    const shell = document.getElementById('appShell'); const sidebar = document.querySelector('.sidebar'); const workspace = document.getElementById('workspace');
+    document.querySelectorAll('.nav-parent').forEach((button) => button.addEventListener('click', () => { const group = button.closest('.nav-group'); const expanded = group.classList.toggle('is-expanded'); button.setAttribute('aria-expanded', String(expanded)); }));
+    document.querySelectorAll('[data-nav]').forEach((link) => link.addEventListener('click', (event) => { event.preventDefault(); setView(NAV_VIEWS[link.dataset.nav]); sidebar.classList.remove('is-open'); }));
+    workspace.addEventListener('click', handleClick); workspace.addEventListener('change', handleChange); workspace.addEventListener('submit', handleSubmit);
+    document.getElementById('sidebarCollapse').addEventListener('click', () => shell.classList.toggle('is-collapsed')); document.getElementById('menuButton').addEventListener('click', () => sidebar.classList.add('is-open')); document.getElementById('sidebarClose').addEventListener('click', () => sidebar.classList.remove('is-open')); document.getElementById('themeToggle').addEventListener('click', () => document.body.classList.toggle('is-light')); document.getElementById('notifications').addEventListener('click', () => toast('You are all caught up.'));
+    const globalSearch = document.getElementById('globalSearch'); document.getElementById('askAgent').addEventListener('click', () => globalSearch.focus()); document.getElementById('accountMenu').addEventListener('click', () => toast('Account settings are available in the full application.')); globalSearch.addEventListener('keydown', (event) => { if (event.key === 'Enter' && globalSearch.value.trim()) { setView('clients-dashboard'); const search = document.getElementById('clientSearch'); search.value = globalSearch.value; search.dispatchEvent(new Event('input')); } }); document.addEventListener('keydown', (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); globalSearch.focus(); } }); render();
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { filterClientRecords, createClientRecord };
+  if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', initialize);
 })();
